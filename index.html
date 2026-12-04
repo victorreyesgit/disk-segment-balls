@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Disk and segment balls</title>
+<style>
+/* VOICE: calm lab instrument, clinical, few hues
+   IDEA: a figure plate from a geometry paper you can turn in your hands
+   PICTURE: the 3D scene itself, large, at the top
+   COLOUR and TYPE: warm paper, ink, orange (forward), green (reverse), viridis (occurrence); system sans + serif italics for math
+   LAYOUT: scene then controls; two columns from 900px */
+:root{color-scheme:light;--bg:#edf1f5;--ink:#1b2a41;--mut:#52627a;--card:#fff;--line:#d3dbe5;--acc:#b34700;--grn:#7a3fd1;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:12px max(3vw,12px)}
+h1{font-family:"Iowan Old Style","Palatino Linotype",Georgia,serif;font-weight:600;font-size:clamp(22px,3.4vw,34px);line-height:1.1;letter-spacing:-0.015em;margin:8px 0 4px;text-wrap:balance}
+.back{display:inline-block;margin-top:6px;font-size:14px;color:var(--mut);text-underline-offset:3px}
+.sub{color:var(--mut);margin:0 0 10px;font-size:14px}
+i,.m{font-family:"Latin Modern Roman","CMU Serif","STIX Two Text","Times New Roman",serif;font-style:italic;font-size:1.08em}
+.lay{display:grid;gap:14px}
+@media(min-width:900px){.lay{grid-template-columns:minmax(0,1fr) 380px;align-items:start}.fig{position:sticky;top:10px}}
+.fig{position:relative;aspect-ratio:1/1;max-height:82vh;width:100%;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#fff}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.cbar{position:absolute;left:10px;bottom:10px;right:10px;display:none;align-items:center;gap:8px;font-size:12px;color:#333;background:#ffffffd0;border-radius:8px;padding:5px 8px}
+.cbar div{flex:1;height:10px;border-radius:5px}
+.res{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px}
+.res b{font-size:20px;color:var(--acc);font-variant-numeric:tabular-nums}
+.res small{display:block;color:var(--mut);margin-top:3px}
+.row{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.row button{flex:1;min-width:70px;min-height:44px;padding:8px 6px;font:inherit;font-size:14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.row button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.row button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 14px}
+label{display:block;font-size:13px;color:var(--mut)}
+label span{float:right;color:var(--ink);font-variant-numeric:tabular-nums}
+label.w{grid-column:1/3}
+input[type=range]{width:100%;margin:4px 0 2px;accent-color:var(--acc);height:28px}
+.tog{display:flex;align-items:center;gap:8px;grid-column:1/3;font-size:14px;color:var(--ink);min-height:36px}
+.tog input{width:20px;height:20px;accent-color:var(--acc)}
+h2{font-size:14px;margin:12px 0 4px}
+.hint{color:var(--mut);font-size:13px;margin-top:8px}
+details{margin-top:10px;font-size:14px}
+details p{margin:6px 0}
+#msg{color:var(--acc);font-size:13px;min-height:1em}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="https://victorreyesgit.github.io/Research/">← Visualizing Proximity</a>
+<h1>Balls of a disk-plus-segment measure in ℝ³</h1>
+<p class="sub">Unit disk in the <i>xy</i>-plane with weight <i>a</i>, a segment through its centre with weight <i>b</i> = 1 − <i>a</i>, going up from the centre and tilted by θ.</p>
+<div class="lay">
+  <div class="fig" id="fig"><div class="cbar" id="cbar"><span id="cmin">0</span><div id="cgrad"></div><span id="cmax">1</span></div></div>
+  <div>
+    <div class="row" id="modes"><button data-m="F" class="on">Forward (c)</button><button data-m="R">Reverse (x)</button><button data-m="P">p-occurrence / p</button></div>
+    <div class="res"><span id="lab"></span> <b id="big">–</b><small id="info"></small></div>
+    <div class="row" id="on"><button data-o="D" class="on">Point on disk</button><button data-o="S">Point on segment</button></div>
+    <div class="grid" id="ctl"></div>
+    <div class="row" style="margin-top:12px"><button id="reset">Reset parameters</button><button id="rview">Reset view</button><button id="dl" hidden>Download PNG</button></div>
+    <div id="msg"></div>
+    <div class="hint">Drag to rotate, pinch or scroll to zoom, right-drag or two fingers to pan. Tap the disk or the segment to put the point there.</div>
+    <details><summary>What is shown</summary>
+      <p><i>μ</i> = <i>a</i>·Unif(disk) + <i>b</i>·Unif(segment). The segment is {<i>s</i>·<i>u</i> : 0 ≤ <i>s</i> ≤ <i>L</i>} with <i>u</i> = (cos θ, 0, sin θ), a stick going up from the centre. "Both sides" makes it −<i>L</i> ≤ <i>s</i> ≤ <i>L</i>.</p>
+      <p><b>Forward:</b> <i>r<sub>p</sub></i>(<i>c</i>) = inf{<i>r</i> : <i>μ</i>(<i>B</i>(<i>c</i>, <i>r</i>)) ≥ <i>p</i>}, the smallest ball around <i>c</i> holding mass <i>p</i>. Its mass has a closed form (circle–disk lens area plus segment length), so <i>r<sub>p</sub></i> is found by bisection.</p>
+      <p><b>Reverse:</b> <i>R<sub>p</sub></i>(<i>x</i>) = {<i>c</i> : ‖<i>x</i> − <i>c</i>‖ ≤ <i>r<sub>p</sub></i>(<i>c</i>)}, shown in green on the disk and segment. The optional translucent region is the same set over all of ℝ³. <i>r<sub>p</sub></i> is 1-Lipschitz, so <i>t</i> − <i>r<sub>p</sub></i>(<i>x</i> + <i>t v</i>) is nondecreasing along every ray. The region is star-shaped around <i>x</i>, and its boundary is found by bisection in 2562 directions. It can be unbounded, in which case it is clipped at distance 3.5.</p>
+      <p><b>p-occurrence / p:</b> <i>O</i>(<i>x</i>)/<i>p</i> = <i>μ</i>(<i>R<sub>p</sub></i>(<i>x</i>))/<i>p</i>, whose mean over <i>x</i> ~ <i>μ</i> is exactly 1. It is computed for every <i>x</i> on the disk (241 × 241 grid) and on the segment (600 points). The measure is discretised into about 46 000 disk cells and 600 segment pieces. Each one adds its mass to every <i>x</i> inside its ball: disc splatting on the disk, a direct sum on the segment. At the centre the value is also computed exactly, from the closed forms for balls through the origin.</p>
+      <p><b>Centre as p → 0:</b> <i>O</i>(0)/<i>p</i> → 1 for θ &lt; π/2, but 3/2 at θ = π/2 (2 with the stick on both sides). At π/2 the stick is tangent to every sphere through the origin, so disk sources stop seeing it. </p>
+    </details>
+  </div>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const DEF={p:0.03,a:0.5,th:45,L:1,px:0.2,py:0,s:0.5,on:'D',cl:1,con:false,lg:false,full:false,both:false,ctr:false};
+const P={...DEF};
+let mode='F';
+const G=241, NS=600, TMAX=3.5;
+const SPEC=[
+ ['p','Probability <i>p</i> (log scale)',-3,-0.0044,0.01,'all w','log'],
+ ['a','Disk weight <i>a</i>',0,1,0.01,'all w'],
+ ['th','Tilt θ (deg)',0,90,1,'all'],
+ ['L','Length <i>L</i>',0.1,2,0.05,'all'],
+ ['px','<i class="pt">c</i><sub>x</sub>',-1,1,0.005,'D'],
+ ['py','<i class="pt">c</i><sub>y</sub>',-1,1,0.005,'D'],
+ ['s','Position on segment <i>s</i>',-1,1,0.005,'S w'],
+ ['cl','Contour level of <i>O</i>/<i>p</i>',0,3,0.01,'P w']];
+const LOG={};for(const r of SPEC)if(r[6])LOG[r[0]]=1;
+$('ctl').innerHTML=SPEC.map(([k,l,mn,mx,st,g])=>`<label class="${g.includes('w')?'w':''}" data-g="${g.split(' ')[0]}">${l} <span id="v_${k}"></span><input id="${k}" type="range" min="${mn}" max="${mx}" step="${st}"></label>`).join('')+
+ `<label class="tog" data-g="P"><input type="checkbox" id="con"> Show contour</label><label class="tog" data-g="P"><input type="checkbox" id="lg"> Log colour scale</label><label class="tog" data-g="R"><input type="checkbox" id="full"> Show the region in ℝ³ (slower)</label><label class="tog" data-g="all"><input type="checkbox" id="both"> Segment on both sides (−<i>L</i> to <i>L</i>)</label><label class="tog" data-g="all"><input type="checkbox" id="ctr"> Point at the centre (0, 0, 0)</label>`;
+const sig=v=>v>=0.1?v.toFixed(2):v.toPrecision(2);
+const fmt=(k,v)=>k==='th'?(v===90?'90° (exact)':v.toFixed(0)+'°'):k==='a'?`${v.toFixed(2)} · b = ${(1-v).toFixed(2)}`:LOG[k]?sig(v):v.toFixed(3);
+const s0=()=>P.both?-P.L:0,sLen=()=>P.L-s0();
+function syncUI(){$('s').min=s0();$('s').max=P.L;
+ for(const [k] of SPEC){$(k).value=LOG[k]?Math.log10(P[k]):P[k];$('v_'+k).textContent=fmt(k,P[k]);}
+ for(const k of ['con','lg','full','both','ctr'])$(k).checked=P[k];
+ for(const k of ['px','py','s'])$(k).disabled=P.ctr;for(const b of document.querySelectorAll('#on button'))b.disabled=P.ctr;
+ for(const e of document.querySelectorAll('[data-g]')){const g=e.dataset.g;e.style.display=(g==='all'||g.includes(mode)||g===P.on)?'':'none';}
+ for(const b of document.querySelectorAll('#on button'))b.classList.toggle('on',b.dataset.o===P.on);
+ for(const e of document.querySelectorAll('.pt'))e.textContent=mode==='F'?'c':'x';}
+const SRC_KEYS=['p','a','th','L'];
+for(const [k] of SPEC)$(k).addEventListener('input',e=>{let v=+e.target.value;if(LOG[k])v=10**v;
+ P[k]=v;
+ if(k==='px'||k==='py'){const r=Math.hypot(P.px,P.py);if(r>1){P.px/=r;P.py/=r;}}
+ if(k==='L'){P.s=Math.max(s0(),Math.min(P.L,P.s));}
+ if(SRC_KEYS.includes(k))srcDirty=true;syncUI();req();});
+for(const k of ['con','lg','full','both','ctr'])$(k).addEventListener('change',e=>{P[k]=e.target.checked;
+ if(k==='both'){P.s=Math.max(s0(),Math.min(P.L,P.s));srcDirty=true;}syncUI();req();});
+for(const b of document.querySelectorAll('#on button'))b.addEventListener('click',()=>{P.on=b.dataset.o;syncUI();req();});
+const ptPos=()=>P.ctr?[0,0,0]:P.on==='D'?[P.px,P.py,0]:[P.s*U[0],P.s*U[1],P.s*U[2]];
+
+// ---------- measure ----------
+const clamp1=x=>x<-1?-1:x>1?1:x;
+function lens(d,r1,r2){
+ if(r1<=0||d>=r1+r2)return 0;
+ if(d<=Math.abs(r1-r2)){const m=Math.min(r1,r2);return Math.PI*m*m;}
+ const a1=Math.acos(clamp1((d*d+r1*r1-r2*r2)/(2*d*r1))),a2=Math.acos(clamp1((d*d+r2*r2-r1*r1)/(2*d*r2)));
+ const k=(-d+r1+r2)*(d+r1-r2)*(d-r1+r2)*(d+r1+r2);
+ return r1*r1*a1+r2*r2*a2-0.5*Math.sqrt(Math.max(0,k));}
+let U=[1,0,0];
+function parts(cx,cy,cz,r){
+ let md=0,ms=0;
+ if(Math.abs(cz)<r)md=P.a*lens(Math.hypot(cx,cy),Math.sqrt(r*r-cz*cz),1)/Math.PI;
+ const b=1-P.a;
+ if(b>0){const t=U[0]*cx+U[1]*cy+U[2]*cz,q=t*t-(cx*cx+cy*cy+cz*cz)+r*r;
+  if(q>0){const w=Math.sqrt(q),lo=Math.max(s0(),t-w),hi=Math.min(P.L,t+w);if(hi>lo)ms=b*(hi-lo)/sLen();}}
+ return [md,ms];}
+function mass(cx,cy,cz,r){const m=parts(cx,cy,cz,r);return m[0]+m[1];}
+function radius(cx,cy,cz){
+ let lo=0,hi=Math.hypot(cx,cy,cz)+Math.max(1,P.L)+1e-9;
+ for(let i=0;i<27;i++){const mid=(lo+hi)/2;if(mass(cx,cy,cz,mid)>=P.p)hi=mid;else lo=mid;}
+ return hi;}
+
+// exact O(0)/p from the closed forms (balls through the origin)
+function bisMax(f,hi){if(f(hi)<=P.p)return hi;if(f(0)>P.p)return 0;let lo=0;for(let i=0;i<50;i++){const m=(lo+hi)/2;if(f(m)<=P.p)lo=m;else hi=m;}return lo;}
+function centreRatio(){
+ const b=1-P.a,ct=U[0],dens=P.both?b/(2*P.L):b/P.L,Lam=r=>lens(r,r,1)/Math.PI;
+ const st=cx=>dens*Math.min(2*(P.both?Math.abs(cx):Math.max(cx,0))*ct,P.L);
+ const NPH=1440;let area=0;
+ for(let i=0;i<NPH;i++){const cp=Math.cos((i+0.5)*2*Math.PI/NPH),rm=bisMax(r=>P.a*Lam(r)+st(r*cp),1);area+=rm*rm/2*(2*Math.PI/NPH);}
+ const sm=bisMax(t=>dens*Math.min(2*t,P.L)+P.a*Lam(t*ct),P.L);
+ return (P.a*area/Math.PI+dens*sm*(P.both?2:1))/P.p;}
+// sources: disk cells + segment samples, with r_p at each
+let SX,SY,SZ,SR,SR2,SW,nD=0,nS=0,cellIJ;
+function buildSources(){
+ const t=P.th*Math.PI/180;U=P.th===90?[0,0,1]:[Math.cos(t),0,Math.sin(t)];
+ const xs=[],ys=[],ij=[];
+ for(let j=0;j<G;j++)for(let i=0;i<G;i++){const x=-1+(i+0.5)*2/G,y=-1+(j+0.5)*2/G;if(x*x+y*y<=1){xs.push(x);ys.push(y);ij.push(j*G+i);}}
+ nD=xs.length;nS=NS;const n=nD+nS;
+ SX=new Float64Array(n);SY=new Float64Array(n);SZ=new Float64Array(n);SR=new Float64Array(n);SW=new Float64Array(n);cellIJ=ij;
+ for(let k=0;k<nD;k++){SX[k]=xs[k];SY[k]=ys[k];SZ[k]=0;SW[k]=P.a/nD;}
+ for(let k=0;k<nS;k++){const s=s0()+(k+0.5)*sLen()/NS,m=nD+k;SX[m]=s*U[0];SY[m]=s*U[1];SZ[m]=s*U[2];SW[m]=(1-P.a)/NS;}
+ for(let k=0;k<n;k++)SR[k]=SW[k]>0?radius(SX[k],SY[k],SZ[k]):0;
+ SR2=new Float64Array(n);for(let k=0;k<n;k++)SR2[k]=SW[k]>0?SR[k]*SR[k]:-1;
+ buildSegment();}
+
+// ---------- scene ----------
+const fig=$('fig');
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setClearColor(0xffffff,1);fig.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(38,1,0.05,100);camera.up.set(0,0,1);
+const controls=new THREE.OrbitControls(camera,renderer.domElement);controls.enableDamping=true;
+function resetView(){camera.position.set(3.4,-3.8,2.6);controls.target.set(0,0,0);controls.update();}
+resetView();
+scene.add(new THREE.AmbientLight(0xffffff,0.65));const dl1=new THREE.DirectionalLight(0xffffff,0.55);dl1.position.set(3,-2,5);scene.add(dl1);
+// axes
+{const g=new THREE.BufferGeometry().setFromPoints([[-1.6,0,0],[1.6,0,0],[0,-1.6,0],[0,1.6,0],[0,0,-1.3],[0,0,1.6]].map(p=>new THREE.Vector3(...p)));
+ scene.add(new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0xb5b5ad})));}
+const circPts=n=>Array.from({length:n},(_,i)=>new THREE.Vector3(Math.cos(2*Math.PI*i/n),Math.sin(2*Math.PI*i/n),0));
+const outline=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(circPts(128)),new THREE.LineBasicMaterial({color:0x555550}));outline.position.z=0.003;scene.add(outline);
+// disk with texture
+const dCan=document.createElement('canvas');dCan.width=dCan.height=G;const dCtx=dCan.getContext('2d');const dImg=dCtx.createImageData(G,G);
+const dTex=new THREE.CanvasTexture(dCan);
+const disk=new THREE.Mesh(new THREE.CircleGeometry(1,128),new THREE.MeshBasicMaterial({map:dTex,side:THREE.DoubleSide,transparent:true,opacity:0.92,depthWrite:false}));scene.add(disk);
+// segment tube
+let seg=null;
+function buildSegment(){
+ if(seg){scene.remove(seg);seg.geometry.dispose();}
+ const g=new THREE.CylinderGeometry(0.008,0.008,sLen(),10,NS,true);
+ g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*3),3));
+ seg=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true}));
+ seg.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(...U));const mid=(s0()+P.L)/2;seg.position.set(mid*U[0],mid*U[1],mid*U[2]);scene.add(seg);}
+function colorSegment(f){ // f(k) -> [r,g,b] 0..1
+ const pos=seg.geometry.attributes.position,col=seg.geometry.attributes.color;
+ for(let v=0;v<pos.count;v++){const k=Math.min(NS-1,Math.max(0,Math.floor((pos.getY(v)/sLen()+0.5)*NS)));const c=f(k);col.setXYZ(v,c[0],c[1],c[2]);}
+ col.needsUpdate=true;}
+// point marker + drop line
+const marker=new THREE.Mesh(new THREE.SphereGeometry(0.015,16,12),new THREE.MeshLambertMaterial({color:0xff8c2b}));scene.add(marker);
+const drop=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]),new THREE.LineDashedMaterial({color:0x777770,dashSize:0.05,gapSize:0.04}));scene.add(drop);
+// forward sphere + its trace on the disk plane
+const fSph=new THREE.Mesh(new THREE.SphereGeometry(1,64,40),new THREE.MeshLambertMaterial({color:0xff8c2b,transparent:true,opacity:0.16,depthWrite:false,side:THREE.DoubleSide}));scene.add(fSph);
+const fTrace=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(circPts(128)),new THREE.LineBasicMaterial({color:0xff8c2b}));scene.add(fTrace);
+// reverse region
+const ico=new THREE.IcosahedronGeometry(1,4);const icoBase=ico.attributes.position.array.slice();
+const rMesh=new THREE.Mesh(ico,new THREE.MeshLambertMaterial({color:0xb980ff,transparent:true,opacity:0.2,depthWrite:false,side:THREE.DoubleSide}));scene.add(rMesh);
+
+// ---------- colours ----------
+const VC=[[0.2777,0.0054,0.3341],[0.1051,1.4046,1.3846],[-0.3309,0.2148,0.0951],[-4.6342,-5.7991,-19.3324],[6.2283,14.1799,56.6906],[4.7764,-13.7451,-65.3530],[-5.4355,4.6459,26.3124]];
+function vir(t){t=t<0?0:t>1?1:t;return [0,1,2].map(i=>{let v=VC[6][i];for(let j=5;j>=0;j--)v=VC[j][i]+t*v;return Math.min(1,Math.max(0,v));});}
+$('cgrad').style.background='linear-gradient(90deg,'+[0,.25,.5,.75,1].map(t=>'rgb('+vir(t).map(c=>Math.round(c*255)).join(',')+')').join(',')+')';
+const BASE_D=[205,216,230],BASE_S=[0.106,0.165,0.255],ORA=[255,140,43],GRN=[185,128,255];
+function paintDisk(inside,hl){const d=dImg.data;d.fill(0);
+ for(let k=0;k<nD;k++){const ij=cellIJ[k],i=ij%G,j=(ij-i)/G,o=((G-1-j)*G+i)*4,c=inside(k)?hl:BASE_D;d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=255;}
+ dCtx.putImageData(dImg,0,0);dTex.needsUpdate=true;}
+
+// ---------- modes ----------
+const d3=(k,x,y,z)=>Math.hypot(SX[k]-x,SY[k]-y,SZ[k]-z);
+let srcDirty=true,lastPlane=null;
+function placeMarker(){const [x,y,z]=ptPos();marker.position.set(x,y,z);drop.visible=Math.abs(z)>0.01;drop.geometry.setFromPoints([new THREE.Vector3(x,y,z),new THREE.Vector3(x,y,0)]);drop.computeLineDistances();}
+function doForward(){
+ const [cx,cy,cz]=ptPos(),r=radius(cx,cy,cz),[md,ms]=parts(cx,cy,cz,r);
+ fSph.scale.setScalar(r);fSph.position.set(cx,cy,cz);
+ const q=r*r-cz*cz;fTrace.visible=q>0;if(q>0){const rho=Math.sqrt(q);fTrace.scale.set(rho,rho,1);fTrace.position.set(cx,cy,0.004);}
+ paintDisk(k=>d3(k,cx,cy,cz)<=r,ORA);
+ colorSegment(k=>d3(nD+k,cx,cy,cz)<=r?ORA.map(c=>c/255):BASE_S);
+ $('lab').innerHTML='<i>r<sub>p</sub></i>(<i>c</i>) =';$('big').textContent=r.toFixed(4);
+ $('info').innerHTML=`Mass in the ball: disk ${md.toFixed(3)} + segment ${ms.toFixed(3)} = ${(md+ms).toFixed(3)}`;}
+function rayT(x,y,z,dx,dy,dz){
+ const f=t=>t-radius(x+t*dx,y+t*dy,z+t*dz);
+ if(f(TMAX)<=0)return -1;
+ let lo=0,hi=TMAX;for(let i=0;i<18;i++){const m=(lo+hi)/2;if(f(m)<=0)lo=m;else hi=m;}return lo;}
+function doReverse(){
+ const [px,py,pz]=ptPos();let clipped=false;
+ rMesh.visible=P.full;
+ if(P.full){const pos=ico.attributes.position,cache=new Map();
+ for(let v=0;v<pos.count;v++){const dx=icoBase[3*v],dy=icoBase[3*v+1],dz=icoBase[3*v+2],key=dx.toFixed(4)+','+dy.toFixed(4)+','+dz.toFixed(4);
+  let T=cache.get(key);if(T===undefined){T=rayT(px,py,pz,dx,dy,dz);cache.set(key,T);}
+  if(T<0){clipped=true;T=TMAX;}pos.setXYZ(v,px+T*dx,py+T*dy,pz+T*dz);}
+ pos.needsUpdate=true;ico.computeVertexNormals();ico.computeBoundingSphere();}
+ let md=0,ms=0;const inD=new Uint8Array(nD),inS=new Uint8Array(nS);
+ for(let k=0;k<nD;k++)if(d3(k,px,py,pz)<=SR[k]){inD[k]=1;md+=SW[k];}
+ for(let k=0;k<nS;k++)if(d3(nD+k,px,py,pz)<=SR[nD+k]){inS[k]=1;ms+=SW[nD+k];}
+ paintDisk(k=>inD[k],GRN);colorSegment(k=>inS[k]?GRN.map(c=>c/255):BASE_S);
+ $('lab').innerHTML='<i>O</i>(<i>x</i>)/<i>p</i> = <i>μ</i>(<i>R<sub>p</sub></i>(<i>x</i>))/<i>p</i> =';$('big').textContent=((md+ms)/P.p).toFixed(3);
+ $('info').innerHTML=(P.ctr?`Exact at the centre: ${centreRatio().toFixed(4)}. `:'')+`<i>O</i>(<i>x</i>) = disk ${md.toFixed(4)} + segment ${ms.toFixed(4)}. Green: every <i>c</i> whose forward ball contains <i>x</i>.`+(clipped?' The region is unbounded in some directions and is clipped at distance 3.5.':'');}
+let pv=null,sv=null;
+function doPocc(){
+ // targets: the same G x G grid of disk cells (source k <-> cell cellIJ[k]) and the NS segment points
+ const n=G,dx=2/n,W=n+1,diff=new Float64Array(n*W),N=nD+nS;
+ for(let k=0;k<N;k++){if(!SW[k])continue;const dz=SZ[k],q=SR[k]*SR[k]-dz*dz;if(q<=0)continue;const rho=Math.sqrt(q),cx=SX[k],cy=SY[k],w=SW[k];
+  const j0=Math.max(0,Math.ceil((cy-rho+1)/dx-0.5)),j1=Math.min(n-1,Math.floor((cy+rho+1)/dx-0.5));
+  for(let j=j0;j<=j1;j++){const y=-1+(j+0.5)*dx,h2=rho*rho-(y-cy)*(y-cy);if(h2<0)continue;const hw=Math.sqrt(h2);
+   const i0=Math.max(0,Math.ceil((cx-hw+1)/dx-0.5)),i1=Math.min(n-1,Math.floor((cx+hw+1)/dx-0.5));if(i1<i0)continue;diff[j*W+i0]+=w;diff[j*W+i1+1]-=w;}}
+ const full=new Float64Array(n*n);
+ for(let j=0;j<n;j++){let s=0;for(let i=0;i<n;i++){s+=diff[j*W+i];full[j*n+i]=s;}}
+ pv=new Float64Array(nD);for(let k=0;k<nD;k++)pv[k]=full[cellIJ[k]]/P.p;
+ sv=new Float64Array(nS);
+ for(let m=0;m<nS;m++){const x=SX[nD+m],y=SY[nD+m],z=SZ[nD+m];let s=0;for(let k=0;k<N;k++){const ex=SX[k]-x,ey=SY[k]-y,ez=SZ[k]-z;if(ex*ex+ey*ey+ez*ez<=SR2[k])s+=SW[k];}sv[m]=s/P.p;}
+ let lo=Infinity,hi=-Infinity;for(const v of pv){if(v<lo)lo=v;if(v>hi)hi=v;}for(const v of sv){if(v<lo)lo=v;if(v>hi)hi=v;}
+ const flo=P.lg?Math.max(lo,hi*1e-4,1e-12):lo;
+ const T=P.lg?v=>Math.log(Math.max(v,flo)/flo)/Math.log(Math.max(hi/flo,1+1e-12)):v=>(v-lo)/(hi-lo>1e-12?hi-lo:1);
+ // contour: compare with right/upper neighbour cells inside the disk
+ const at=new Float64Array(n*n).fill(NaN);for(let k=0;k<nD;k++)at[cellIJ[k]]=pv[k];
+ const d=dImg.data;d.fill(0);
+ for(let k=0;k<nD;k++){const ij=cellIJ[k],i=ij%n,j=(ij-i)/n,v=pv[k],o=((n-1-j)*n+i)*4;let c=vir(T(v)).map(x=>x*255);
+  if(P.con){const sg=v>=P.cl,r=at[ij+1],u=at[ij+n];if((i<n-1&&r===r&&(r>=P.cl)!==sg)||(j<n-1&&u===u&&(u>=P.cl)!==sg))c=[255,255,255];}
+  d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=255;}
+ dCtx.putImageData(dImg,0,0);dTex.needsUpdate=true;
+ colorSegment(k=>(P.con&&k>0&&(sv[k]>=P.cl)!==(sv[k-1]>=P.cl))?[1,1,1]:vir(T(sv[k])));
+ let here,extra='';
+ if(P.ctr){const i=Math.floor(n/2);const g=at[i*n+i];here=centreRatio();const ks=Math.min(nS-1,Math.max(0,Math.floor(-s0()/sLen()*nS)));extra=` Centre: exact ${here.toFixed(4)} (closed form); grid estimates: disk ${g.toFixed(3)}, segment ${sv[ks].toFixed(3)}.`;}
+ else if(P.on==='D'){const i=Math.min(n-1,Math.floor((P.px+1)/dx)),j=Math.min(n-1,Math.floor((P.py+1)/dx));here=at[j*n+i];}
+ else here=sv[Math.min(nS-1,Math.max(0,Math.floor((P.s-s0())/sLen()*nS)))];
+ $('lab').innerHTML='<i>O</i>(<i>x</i>)/<i>p</i> =';$('big').textContent=here===here?here.toFixed(3):'–';
+ $('info').innerHTML=`Disk range ${sig(Math.min(...pv))} to ${sig(Math.max(...pv))}, segment range ${sig(Math.min(...sv))} to ${sig(Math.max(...sv))}. One shared colour scale${P.lg?' (log, floor '+sig(flo)+')':''}.`+(P.con?` White: level ${sig(P.cl)}.`:'')+extra;
+ $('cmin').textContent=sig(P.lg?flo:lo);$('cmax').textContent=sig(hi);}
+function update(){
+ if(srcDirty){buildSources();srcDirty=false;}
+ fSph.visible=fTrace.visible=mode==='F';rMesh.visible=mode==='R'&&P.full;
+ $('cbar').style.display=mode==='P'?'flex':'none';
+ marker.material.color.set(mode==='F'?0xff8c2b:mode==='R'?0xb980ff:0xffffff);
+ placeMarker();
+ if(mode==='F')doForward();else if(mode==='R')doReverse();else doPocc();}
+let pend=false;function req(){if(pend)return;pend=true;setTimeout(()=>{pend=false;update();},16);}
+
+for(const b of document.querySelectorAll('#modes button'))b.addEventListener('click',()=>{mode=b.dataset.m;for(const o of document.querySelectorAll('#modes button'))o.classList.toggle('on',o===b);syncUI();req();});
+$('reset').addEventListener('click',()=>{Object.assign(P,DEF);srcDirty=true;syncUI();req();});
+$('rview').addEventListener('click',resetView);
+
+// tap to move the point
+const el=renderer.domElement,ray=new THREE.Raycaster();let down=null;
+el.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now()};});
+el.addEventListener('pointerup',e=>{if(down&&!P.ctr&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<6&&performance.now()-down.t<400){
+ const r=el.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
+ const o=ray.ray.origin,dv=ray.ray.direction,u=new THREE.Vector3(...U);
+ // closest approach between the view ray and the segment
+ const b=dv.dot(u),d0=dv.dot(o),e0=u.dot(o),den=1-b*b;
+ let t=den>1e-9?(e0-b*d0)/den:0;t=Math.max(s0(),Math.min(P.L,t));
+ const q=u.clone().multiplyScalar(t),sc=Math.max(0,q.clone().sub(o).dot(dv)),gap=o.clone().addScaledVector(dv,sc).distanceTo(q);
+ const hit=new THREE.Vector3(),onDisk=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,1),0),hit)&&Math.hypot(hit.x,hit.y)<=1;
+ const tol=0.012*camera.position.distanceTo(q);
+ if(gap<tol){P.on='S';P.s=Math.round(t*200)/200;}
+ else if(onDisk){P.on='D';P.px=Math.round(hit.x*200)/200;P.py=Math.round(hit.y*200)/200;}
+ else{down=null;return;}
+ syncUI();req();}
+ down=null;});
+
+// sizing + loop
+function size(){const w=fig.clientWidth,h=fig.clientHeight;renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+const ro=new ResizeObserver(size);ro.observe(fig);size();
+(function loop(){controls.update();renderer.render(scene,camera);requestAnimationFrame(loop);})();
+
+// PNG at 3x via the downloads capability
+let dlNs=null;
+const inClaude=!!(window.claude&&window.claude.use);
+if(inClaude)window.claude.use('downloads').then(ns=>{dlNs=ns;if(ns)$('dl').hidden=false;}).catch(()=>{});
+else $('dl').hidden=false;
+$('dl').addEventListener('click',()=>{
+ if(inClaude&&!dlNs)return;const w=fig.clientWidth,h=fig.clientHeight;
+ renderer.setPixelRatio(3);renderer.setSize(w,h,false);renderer.render(scene,camera);
+ renderer.domElement.toBlob(blob=>{size();
+  const fn=`disk-segment-${{F:'forward',R:'reverse',P:'pocc'}[mode]}.png`;
+  if(!dlNs){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);return;}
+  dlNs.save({filename:fn,data:blob}).then(()=>{$('msg').textContent='';}).catch(err=>{$('msg').textContent=err&&err.code==='declined'?'':'Download is not available here.';});},'image/png');});
+
+syncUI();update();
+}
+</script>
+</body>
+</html>
